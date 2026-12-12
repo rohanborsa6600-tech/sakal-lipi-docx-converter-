@@ -1,6 +1,6 @@
 /**
- * Sakal Lipi DOCX Converter - Frontend Controller (v1.0.1)
- * DOCX-only 4-mode converter + Embedded-TTF PDF Export (for Sakal Lipi output only)
+ * Sakal Lipi DOCX Converter - Frontend Controller (v1.1.0)
+ * Fixes embedded TTF glyph rendering in pdf-lib + adds Windows/iPad font profile selector
  * MADE BY ADX
  */
 
@@ -8,35 +8,36 @@
   'use strict';
 
   const STORAGE_WORKER_KEY = 'sakal_lipi_worker_url_v1';
-  const DEFAULT_WORKER_URL = ''; // Set your deployed Cloudflare Worker URL here or via Settings
+  const STORAGE_FONT_PROFILE_KEY = 'sakal_lipi_font_profile_v1';
+  const DEFAULT_WORKER_URL = '';
 
   const MODE_META = {
     sakal2uni: {
       label: 'सकळ लिपी → Unicode',
       suffix: '_Unicode',
       isSakalOutput: false,
-      showKhunaToggle: false,
-      hint: 'KINLOC1041reg / KINLOC1041bold आणि सांकेतिक खुणा असलेली .docx फाईल निवडा.',
+      showSakalOptions: false,
+      hint: 'KINLOC1041reg / KINLOC1041bold / KINLOC1041 SakalLipi असलेली .docx फाईल निवडा.',
     },
     uni2sakal: {
       label: 'Unicode → सकळ लिपी',
       suffix: '_SakalLipi',
       isSakalOutput: true,
-      showKhunaToggle: true,
-      hint: 'मराठी युनिकोड .docx फाईल निवडा (Regular → KINLOC1041reg, Bold → KINLOC1041bold).',
+      showSakalOptions: true,
+      hint: 'मराठी युनिकोड .docx फाईल निवडा (Windows किंवा iPad/iOS फॉन्ट प्रोफाइल निवडू शकता).',
     },
     sakal2shree: {
       label: 'सकळ लिपी → SHREE-DEV7-0708',
       suffix: '_ShreeDev7',
       isSakalOutput: false,
-      showKhunaToggle: false,
+      showSakalOptions: false,
       hint: 'सकळ लिपी .docx फाईल थेट SHREE-DEV7-0708 / 0709 मध्ये रूपांतरित करा.',
     },
     shree2sakal: {
       label: 'SHREE-DEV7-0708 → सकळ लिपी',
       suffix: '_SakalLipi',
       isSakalOutput: true,
-      showKhunaToggle: true,
+      showSakalOptions: true,
       hint: 'SHREE-DEV7-0708 / 0709 .docx फाईल थेट सकळ लिपीमध्ये रूपांतरित करा.',
     },
   };
@@ -49,8 +50,9 @@
 
   const modeButtons = document.querySelectorAll('[data-mode]');
   const modeHint = document.getElementById('modeHint');
-  const khunaWrap = document.getElementById('khunaToggleWrap');
+  const sakalOptionsWrap = document.getElementById('sakalOptionsWrap');
   const chkUseKhuna = document.getElementById('chkUseKhuna');
+  const sakalFontProfileEl = document.getElementById('sakalFontProfile');
   const dropZone = document.getElementById('dropZone');
   const fileInput = document.getElementById('fileInput');
   const fileListEl = document.getElementById('fileList');
@@ -68,6 +70,19 @@
   const settingsModal = document.getElementById('settingsModal');
   const btnOpenSettings = document.getElementById('btnOpenSettings');
   const btnCloseSettings = document.getElementById('btnCloseSettings');
+
+  if (sakalFontProfileEl) {
+    const savedProfile = localStorage.getItem(STORAGE_FONT_PROFILE_KEY);
+    if (savedProfile === 'ios' || savedProfile === 'windows') {
+      sakalFontProfileEl.value = savedProfile;
+    } else {
+      const isApple = /iPad|iPhone|Macintosh/i.test(navigator.userAgent || '');
+      sakalFontProfileEl.value = isApple ? 'ios' : 'windows';
+    }
+    sakalFontProfileEl.addEventListener('change', () => {
+      localStorage.setItem(STORAGE_FONT_PROFILE_KEY, sakalFontProfileEl.value);
+    });
+  }
 
   function showToast(msg, isError = false) {
     const toast = document.getElementById('toast');
@@ -100,8 +115,8 @@
     });
 
     if (modeHint) modeHint.textContent = meta.hint;
-    if (khunaWrap) {
-      khunaWrap.classList.toggle('hidden', !meta.showKhunaToggle);
+    if (sakalOptionsWrap) {
+      sakalOptionsWrap.classList.toggle('hidden', !meta.showSakalOptions);
     }
   }
 
@@ -199,6 +214,19 @@
     return cachedFontBytes;
   }
 
+  function buildFontCharsetSet(pdfFont) {
+    const set = new Set();
+    try {
+      const fkFont = pdfFont && pdfFont.embedder && pdfFont.embedder.font;
+      if (fkFont && Array.isArray(fkFont.characterSet)) {
+        for (let i = 0; i < fkFont.characterSet.length; i++) {
+          set.add(fkFont.characterSet[i]);
+        }
+      }
+    } catch (e) {}
+    return set;
+  }
+
   function segmentByFontSupport(text, preferBold, boldSet, regSet, boldFont, regFont, fallbackFont) {
     const segments = [];
     let curFont = null;
@@ -208,6 +236,7 @@
       const ch = text[i];
       const cp = ch.codePointAt(0);
       let chosen = null;
+      let safeChar = ch;
 
       if (preferBold && boldSet.has(cp)) {
         chosen = boldFont;
@@ -215,16 +244,23 @@
         chosen = regFont;
       } else if (cp >= 32 && cp <= 126) {
         chosen = fallbackFont;
+      } else if (cp >= 0x0966 && cp <= 0x096F) {
+        const asciiDigit = String(cp - 0x0966);
+        const digitCp = asciiDigit.codePointAt(0);
+        if (preferBold && boldSet.has(digitCp)) {
+          chosen = boldFont;
+          safeChar = asciiDigit;
+        } else if (regSet.has(digitCp)) {
+          chosen = regFont;
+          safeChar = asciiDigit;
+        } else {
+          chosen = fallbackFont;
+          safeChar = asciiDigit;
+        }
       } else {
         chosen = regFont;
+        safeChar = ' ';
       }
-
-      const safeChar =
-        (chosen === boldFont && boldSet.has(cp)) ||
-        (chosen === regFont && regSet.has(cp)) ||
-        (chosen === fallbackFont && cp >= 32 && cp <= 126)
-          ? ch
-          : ' ';
 
       if (chosen === curFont) {
         curStr += safeChar;
@@ -263,12 +299,12 @@
       const pdfDoc = await PDFDocument.create();
       pdfDoc.registerFontkit(window.fontkit);
 
-      const regFont = await pdfDoc.embedFont(regBytes, { subset: true });
-      const boldFont = await pdfDoc.embedFont(boldBytes, { subset: true });
+      const regFont = await pdfDoc.embedFont(regBytes, { subset: false });
+      const boldFont = await pdfDoc.embedFont(boldBytes, { subset: false });
       const fallbackFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
-      const regSet = new Set(regFont.characterSet || []);
-      const boldSet = new Set(boldFont.characterSet || []);
+      const regSet = buildFontCharsetSet(regFont);
+      const boldSet = buildFontCharsetSet(boldFont);
 
       const PAGE_W = 595.28;
       const PAGE_H = 841.89;
@@ -290,8 +326,8 @@
       const paragraphs = resultItem.pdfParagraphs || [];
       for (let pIdx = 0; pIdx < paragraphs.length; pIdx++) {
         const para = paragraphs[pIdx];
-        const fontSize = Math.min(22, Math.max(10, para.fontSizePt || 13));
-        const lineHeight = fontSize * 1.55;
+        const fontSize = Math.min(22, Math.max(11, para.fontSizePt || 14));
+        const lineHeight = fontSize * 1.6;
 
         if (!para.runs || para.runs.length === 0) {
           cursorY -= fontSize * 0.65;
@@ -478,6 +514,7 @@
           mode: currentMode,
           workerUrl,
           useKhuna: chkUseKhuna ? chkUseKhuna.checked : true,
+          sakalFontProfile: sakalFontProfileEl ? sakalFontProfileEl.value : 'windows',
           onProgress: (pct, text) => {
             const overall = Math.round(((i + pct / 100) / selectedFiles.length) * 100);
             progressBar.style.width = `${overall}%`;
