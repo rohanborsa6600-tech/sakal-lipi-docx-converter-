@@ -1,7 +1,6 @@
 /**
- * Sakal Lipi DOCX Engine (v1.0.0)
- * OpenXML (.docx) parser, run-merger, font mapper (KINLOC1041reg / KINLOC1041bold),
- * post-merge kaana-matra polish, QA scanner, and PDF paragraph extractor.
+ * Sakal Lipi DOCX Engine (v1.1.0)
+ * Supports Windows (KINLOC1041reg / KINLOC1041bold) & iPad/iOS (KINLOC1041 SakalLipi)
  * MADE BY ADX
  */
 
@@ -15,12 +14,21 @@
   const SAKAL_BOLD_FONT_RE = /KINLOC1041bold|Sakal.*Bold/i;
   const SHREE_BOLD_FONT_RE = /SHREE-DEV7-0709|SHREE.*BOLD/i;
 
-  const TARGET_FONTS = {
-    sakal2uni: { reg: 'Noto Sans Devanagari', bold: 'Noto Sans Devanagari', useBoldTag: true },
-    uni2sakal: { reg: 'KINLOC1041reg', bold: 'KINLOC1041bold', useBoldTag: false },
-    sakal2shree: { reg: 'SHREE-DEV7-0708', bold: 'SHREE-DEV7-0709', useBoldTag: false },
-    shree2sakal: { reg: 'KINLOC1041reg', bold: 'KINLOC1041bold', useBoldTag: false },
-  };
+  function getTargetFontConfig(mode, sakalFontProfile) {
+    if (mode === 'sakal2uni') {
+      return { reg: 'Noto Sans Devanagari', bold: 'Noto Sans Devanagari', useBoldTag: true };
+    }
+    if (mode === 'sakal2shree') {
+      return { reg: 'SHREE-DEV7-0708', bold: 'SHREE-DEV7-0709', useBoldTag: false };
+    }
+    if (mode === 'uni2sakal' || mode === 'shree2sakal') {
+      if (sakalFontProfile === 'ios') {
+        return { reg: 'KINLOC1041 SakalLipi', bold: 'KINLOC1041 SakalLipi', useBoldTag: true };
+      }
+      return { reg: 'KINLOC1041reg', bold: 'KINLOC1041bold', useBoldTag: false };
+    }
+    return null;
+  }
 
   function getDirectChild(el, localName) {
     if (!el || !el.childNodes) return null;
@@ -188,8 +196,7 @@
     }
   }
 
-  function applyTargetRunStyle(doc, rEl, isBold, mode) {
-    const cfg = TARGET_FONTS[mode];
+  function applyTargetRunStyle(doc, rEl, isBold, cfg) {
     if (!cfg) return;
 
     let rPr = getDirectChild(rEl, 'rPr');
@@ -329,10 +336,12 @@
     const mode = options.mode;
     const workerUrl = options.workerUrl || '';
     const useKhuna = options.useKhuna !== false;
+    const sakalFontProfile = options.sakalFontProfile || 'windows';
     const onProgress = typeof options.onProgress === 'function' ? options.onProgress : () => {};
     const localConverter = options.localConverter || null;
 
-    if (!TARGET_FONTS[mode]) {
+    const targetCfg = getTargetFontConfig(mode, sakalFontProfile);
+    if (!targetCfg) {
       throw new Error(`अवैध कन्व्हर्जन मोड: ${mode}`);
     }
     if (!localConverter && !workerUrl) {
@@ -414,7 +423,7 @@
           converted = polishUnicodeDevanagari(converted);
         }
         setRunText(item.doc, item.rEl, converted);
-        applyTargetRunStyle(item.doc, item.rEl, item.isBold, mode);
+        applyTargetRunStyle(item.doc, item.rEl, item.isBold, targetCfg);
       }
     }
 
@@ -449,7 +458,7 @@
           if (isSakalOutput) {
             const rPr = getDirectChild(rEl, 'rPr');
             const flags = readRPrFlags(rPr);
-            const isBold = flags.font ? SAKAL_BOLD_FONT_RE.test(flags.font) : Boolean(flags.bold);
+            const isBold = flags.font && SAKAL_BOLD_FONT_RE.test(flags.font) ? true : Boolean(flags.bold);
             if (flags.szPt && flags.szPt > maxSz) maxSz = flags.szPt;
             pRuns.push({ text: txt, bold: isBold });
           }
@@ -507,7 +516,7 @@
     polishUnicodeDevanagari,
     SAKAL_FONT_RE,
     SAKAL_BOLD_FONT_RE,
-    TARGET_FONTS,
+    getTargetFontConfig,
   };
 
   if (typeof module !== 'undefined' && module.exports) {
