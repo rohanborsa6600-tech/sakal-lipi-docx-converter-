@@ -1,5 +1,5 @@
 /**
- * Sakal Lipi DOCX Converter - Frontend Controller (v1.0.0)
+ * Sakal Lipi DOCX Converter - Frontend Controller (v1.0.1)
  * DOCX-only 4-mode converter + Embedded-TTF PDF Export (for Sakal Lipi output only)
  * MADE BY ADX
  */
@@ -167,24 +167,33 @@
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
 
-  async function fetchFontFile(filename) {
-    const candidates = [`./fonts/${filename}`, `./${filename}`];
-    for (let i = 0; i < candidates.length; i++) {
-      try {
-        const resp = await fetch(candidates[i]);
-        if (resp.ok) {
-          return new Uint8Array(await resp.arrayBuffer());
-        }
-      } catch (e) {}
+  async function fetchFirstAvailableFont(filenames) {
+    for (let i = 0; i < filenames.length; i++) {
+      const fn = filenames[i];
+      const candidates = [`./fonts/${fn}`, `./${fn}`];
+      for (let j = 0; j < candidates.length; j++) {
+        try {
+          const resp = await fetch(candidates[j]);
+          if (resp.ok) {
+            return new Uint8Array(await resp.arrayBuffer());
+          }
+        } catch (e) {}
+      }
     }
-    throw new Error(`फॉन्ट फाईल सापडली नाही: fonts/${filename}`);
+    throw new Error(`फॉन्ट फाईल सापडली नाही: fonts/${filenames[0]}`);
   }
 
   async function loadSakalFonts() {
     if (cachedFontBytes) return cachedFontBytes;
     const [regBytes, boldBytes] = await Promise.all([
-      fetchFontFile('KINLOC1041reg_SakalLipi.ttf'),
-      fetchFontFile('KINLOC1041bold_SakalLipi.ttf'),
+      fetchFirstAvailableFont([
+        'KINLOC1041_SakalLipi_Regular_iOS.ttf',
+        'KINLOC1041reg_SakalLipi.ttf',
+      ]),
+      fetchFirstAvailableFont([
+        'KINLOC1041_SakalLipi_Bold_iOS.ttf',
+        'KINLOC1041bold_SakalLipi.ttf',
+      ]),
     ]);
     cachedFontBytes = { regBytes, boldBytes };
     return cachedFontBytes;
