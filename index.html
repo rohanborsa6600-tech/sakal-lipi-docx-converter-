@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>सकळ लिपी DOCX कन्व्हर्टर (KINLOC1041 + सांकेतिक खुणा)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans Devanagari', sans-serif;
+      background: linear-gradient(160deg, #FAF6F0 0%, #F5EDE2 100%);
+      color: #1F2933;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Header -->
+  <header class="bg-[#7B1E1E] text-white shadow-md">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold tracking-tight">सकळ लिपी DOCX कन्व्हर्टर</h1>
+        <p class="text-xs sm:text-sm text-amber-100/90 mt-0.5">KINLOC1041 (Regular &amp; Bold) + सांकेतिक खुणा ↔ Unicode ↔ SHREE-DEV7-0708</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="workerStatusBadge" class="text-xs px-2.5 py-1 rounded-full bg-amber-100/20 text-amber-100 font-medium">Worker URL सेट करा</span>
+        <button id="btnOpenSettings" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white/15 hover:bg-white/25 text-white transition">
+          ⚙ Worker सेटिंग्ज
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 space-y-5">
+    <!-- 4-Mode Selector -->
+    <section class="glass-card rounded-2xl border border-amber-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold text-[#7B1E1E]">१. कन्व्हर्जन मोड निवडा (फक्त DOCX)</h2>
+        <label id="khunaToggleWrap" class="inline-flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-medium text-stone-700 select-none">
+          <input id="chkUseKhuna" type="checkbox" checked class="w-4 h-4 accent-[#7B1E1E] rounded" />
+          <span>सांकेतिक खुणा वापरा (;...;)</span>
+        </label>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button data-mode="sakal2uni" class="mode-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50/80 text-[#7B1E1E] border border-amber-200 hover:bg-amber-100 transition text-left">
+          १) सकळ लिपी → Unicode
+        </button>
+        <button data-mode="uni2sakal" class="mode-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#7B1E1E] text-white shadow-sm transition text-left">
+          २) Unicode → सकळ लिपी
+        </button>
+        <button data-mode="sakal2shree" class="mode-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50/80 text-[#7B1E1E] border border-amber-200 hover:bg-amber-100 transition text-left">
+          ३) सकळ लिपी → SHREE-DEV7-0708
+        </button>
+        <button data-mode="shree2sakal" class="mode-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-amber-50/80 text-[#7B1E1E] border border-amber-200 hover:bg-amber-100 transition text-left">
+          ४) SHREE-DEV7-0708 → सकळ लिपी
+        </button>
+      </div>
+
+      <p id="modeHint" class="text-xs text-stone-600 bg-amber-50/70 border border-amber-200/60 rounded-xl px-3 py-2">
+        मराठी युनिकोड .docx फाईल निवडा (Regular → KINLOC1041reg, Bold → KINLOC1041bold).
+      </p>
+    </section>
+
+    <!-- File Upload Zone -->
+    <section class="glass-card rounded-2xl border border-amber-200/80 shadow-sm p-4 sm:p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[#7B1E1E]">२. .DOCX फाईल अपलोड करा</h2>
+        <button id="btnClearQueue" class="hidden text-xs text-rose-700 hover:underline font-medium">यादी साफ करा</button>
+      </div>
+
+      <div id="dropZone" class="border-2 border-dashed border-amber-300 rounded-2xl p-8 text-center cursor-pointer hover:border-[#7B1E1E] hover:bg-amber-50/50 transition">
+        <input id="fileInput" type="file" accept=".docx" multiple class="hidden" />
+        <p class="text-base font-semibold text-[#7B1E1E]">येथे क्लिक करा किंवा .DOCX फाईल ड्रॅग करा</p>
+        <p class="text-xs text-stone-500 mt-1">एकावेळी १० फाईल्सपर्यंत सपोर्ट • Regular: KINLOC1041reg | Bold: KINLOC1041bold</p>
+      </div>
+
+      <div id="fileList" class="hidden space-y-2"></div>
+
+      <!-- Progress -->
+      <div id="progressBox" class="hidden space-y-1.5">
+        <div class="w-full h-2.5 bg-amber-100 rounded-full overflow-hidden">
+          <div id="progressBar" class="h-full bg-[#7B1E1E] transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <p id="progressText" class="text-xs text-stone-600 font-medium"></p>
+      </div>
+
+      <button id="btnConvert" disabled class="w-full py-3 rounded-xl bg-[#7B1E1E] hover:bg-[#5E1515] disabled:bg-stone-300 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base shadow-sm transition">
+        DOCX कन्व्हर्ट करा
+      </button>
+    </section>
+
+    <!-- Converted Results -->
+    <section id="resultsSection" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-[#7B1E1E]">३. तयार झालेल्या फाईल्स</h2>
+        <span class="text-xs text-stone-500">सकळ लिपी आउटपुटसाठी Embedded-Font PDF उपलब्ध</span>
+      </div>
+      <div id="resultsList" class="space-y-3"></div>
+    </section>
+  </main>
+
+  <footer class="py-4 text-center text-xs text-stone-500">
+    सकळ लिपी DOCX कन्व्हर्टर • <strong>MADE BY ADX</strong>
+  </footer>
+
+  <!-- Worker Settings Modal -->
+  <div id="settingsModal" class="hidden fixed inset-0 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl border border-amber-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-[#7B1E1E]">Cloudflare Worker सेटिंग्ज</h3>
+        <button id="btnCloseSettings" class="text-stone-400 hover:text-stone-700 text-lg font-bold">&times;</button>
+      </div>
+      <div class="space-y-1.5">
+        <label class="block text-xs font-semibold text-stone-700">Worker URL</label>
+        <input id="workerUrlInput" type="url" placeholder="https://sakal-lipi-worker.your-subdomain.workers.dev" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#7B1E1E]/30" />
+        <p class="text-[11px] text-stone-500">तुमचा डिप्लॉय केलेला Cloudflare Worker URL येथे टाका.</p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="btnTestWorker" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-amber-50 text-[#7B1E1E] border border-amber-200 hover:bg-amber-100">कनेक्शन तपासा</button>
+        <button id="btnSaveWorker" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#7B1E1E] text-white hover:bg-[#5E1515]">जतन करा</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 right-5 bg-stone-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50"></div>
+
+  <script src="./docx-engine.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
