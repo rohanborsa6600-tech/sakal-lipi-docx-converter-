@@ -45,12 +45,18 @@
   <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 space-y-5">
     <!-- 4-Mode Selector -->
     <section class="glass-card rounded-2xl border border-amber-200/80 shadow-sm p-4 sm:p-5 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-sm font-bold text-[#7B1E1E]">१. कन्व्हर्जन मोड निवडा (फक्त DOCX)</h2>
-        <label id="khunaToggleWrap" class="inline-flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-medium text-stone-700 select-none">
-          <input id="chkUseKhuna" type="checkbox" checked class="w-4 h-4 accent-[#7B1E1E] rounded" />
-          <span>सांकेतिक खुणा वापरा (;...;)</span>
-        </label>
+        <div id="sakalOptionsWrap" class="flex flex-wrap items-center gap-3">
+          <label id="khunaToggleWrap" class="inline-flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-medium text-stone-700 select-none">
+            <input id="chkUseKhuna" type="checkbox" checked class="w-4 h-4 accent-[#7B1E1E] rounded" />
+            <span>सांकेतिक खुणा (;...;)</span>
+          </label>
+          <select id="sakalFontProfile" class="text-xs sm:text-sm px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50/90 text-[#7B1E1E] font-semibold focus:outline-none">
+            <option value="windows">फॉन्ट: Windows (KINLOC1041reg/bold)</option>
+            <option value="ios">फॉन्ट: iPad / iOS (KINLOC1041 SakalLipi)</option>
+          </select>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -69,7 +75,7 @@
       </div>
 
       <p id="modeHint" class="text-xs text-stone-600 bg-amber-50/70 border border-amber-200/60 rounded-xl px-3 py-2">
-        मराठी युनिकोड .docx फाईल निवडा (Regular → KINLOC1041reg, Bold → KINLOC1041bold).
+        मराठी युनिकोड .docx फाईल निवडा (Windows किंवा iPad/iOS फॉन्ट प्रोफाइल निवडू शकता).
       </p>
     </section>
 
@@ -83,7 +89,7 @@
       <div id="dropZone" class="border-2 border-dashed border-amber-300 rounded-2xl p-8 text-center cursor-pointer hover:border-[#7B1E1E] hover:bg-amber-50/50 transition">
         <input id="fileInput" type="file" accept=".docx" multiple class="hidden" />
         <p class="text-base font-semibold text-[#7B1E1E]">येथे क्लिक करा किंवा .DOCX फाईल ड्रॅग करा</p>
-        <p class="text-xs text-stone-500 mt-1">एकावेळी १० फाईल्सपर्यंत सपोर्ट • Regular: KINLOC1041reg | Bold: KINLOC1041bold</p>
+        <p class="text-xs text-stone-500 mt-1">एकावेळी १० फाईल्सपर्यंत सपोर्ट • Windows व iPad/iOS दोन्ही फॉन्ट सपोर्ट</p>
       </div>
 
       <div id="fileList" class="hidden space-y-2"></div>
